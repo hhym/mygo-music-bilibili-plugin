@@ -58,10 +58,26 @@ const manifest = JSON.parse(await readFile(new URL("../plugin.json", import.meta
 { // The entry: in the sidebar after Favorites, its name in Chinese.
   const nav = manifest.navigation;
   const at = nav.findIndex((n) => n.page === "saved");
-  assert.ok(at > 0 && nav[at - 1].builtin === "liked");
+  assert.ok(at > 0 && nav[at - 1].builtin === "savedAlbums");
   assert.deepEqual(nav[at], { title: "Saved Collections", page: "saved", icon: "album" });
   assert.equal(locale["Saved Collections"], "收藏合集");
   console.log("PASS navigation: 收藏合集 after Favorites");
+}
+
+{ // Favorites page: the default folder as album cards, gone videos left out.
+  const b = bilibili({
+    created: [folder(1, "默认收藏夹", 3)],
+    contents: {
+      1: { title: "默认收藏夹", medias: [media("BV1def11111A", 1, 100), media("BV1def22222A", 1, 120), media("BV1gone1111A", 1, 0, { attr: 9, title: "已失效视频" })] },
+    },
+  });
+  const { api } = await load({ fetch: b.fetch, storage: signedIn() });
+  const fav = plain(await api.savedAlbums({ offset: 0 }));
+  assert.equal(fav.albums.length, 2);
+  assert.deepEqual(fav.albums.map((a) => a.id), ["BV1def11111A", "BV1def22222A"]);
+  assert.equal(fav.more, false);
+  assert.ok(fav.albums[0].imageUrl);
+  console.log("PASS favorites: default folder shows album cards");
 }
 
 { // The screenshot: 音乐合集, three videos, one of them 100 parts.

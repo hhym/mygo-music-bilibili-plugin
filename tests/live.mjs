@@ -30,9 +30,9 @@ await check("multi-part video, pasted with ?p=3", async () => {
   return [page.tracks.length, tracks[0].id, tracks[0].name];
 });
 await check("suggest", () => api.suggest({ query: "晴天" }));
-await check("home", async () => (await api.home()).sections.map((s) => [s.title, (s.tracks || s.links).length]));
+await check("home", async () => (await api.home()).sections.map((s) => [s.title, (s.albums || s.tracks || s.links).length]));
 for (const page of ["charts", "chart", "rank", "fresh", "rank:28", "site", "popular", "classics"]) {
-  await check(`browse ${page}`, async () => (await api.browse({ page })).sections.map((s) => [s.title, (s.tracks || s.links).length, s.tracks?.[0]?.name]));
+  await check(`browse ${page}`, async () => (await api.browse({ page })).sections.map((s) => [s.title, (s.albums || s.tracks || s.links).length, s.albums?.[0]?.name]));
 }
 await check("following asks to sign in", async () => {
   try { await api.browse({ page: "following" }); } catch (e) { if (e.code === "signIn") return e.code; throw e; }
@@ -40,7 +40,7 @@ await check("following asks to sign in", async () => {
 });
 await check("rankings are current", async () => {
   const { sections } = await api.browse({ page: "rank" });
-  const ids = sections[0].tracks.slice(0, 5).map((t) => t.album.id);
+  const ids = sections[0].albums.slice(0, 5).map((a) => a.id);
   const dates = await Promise.all(ids.map(async (id) => (await api.album({ id })).album.released));
   const newest = dates.sort().pop();
   const days = (Date.now() - Date.parse(newest)) / 86400000;
@@ -48,10 +48,10 @@ await check("rankings are current", async () => {
   return { newest };
 });
 await check("one id per video", async () => {
-  const tracks = (await api.browse({ page: "fresh" })).sections[0].tracks;
-  const bad = tracks.filter((t) => t.id.includes("|"));
-  if (bad.length) throw new Error(`part ids for whole videos: ${bad.map((t) => t.id)}`);
-  return tracks.length;
+  const albums = (await api.browse({ page: "fresh" })).sections[0].albums;
+  const bad = albums.filter((a) => a.id.includes("|"));
+  if (bad.length) throw new Error(`part ids for whole videos: ${bad.map((a) => a.id)}`);
+  return albums.length;
 });
 await check("playlists search signed out is empty", async () => (await api.search({ query: "音乐", kind: "playlists", offset: 0 })).playlists.length === 0);
 const tr = r?.tracks[0];

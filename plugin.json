@@ -1,7 +1,7 @@
 {
   "id": "bilibili",
   "name": "Bilibili",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "minAppVersion": "0.1.21",
   "main": "index.js",
   "playback": "stream",
@@ -49,7 +49,8 @@
     },
     {
       "title": "Favorites",
-      "builtin": "liked"
+      "builtin": "savedAlbums",
+      "icon": "heart"
     },
     {
       "title": "Saved Collections",

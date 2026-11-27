@@ -993,6 +993,17 @@ function splitId(id) {
   return { bvid, cid };
 }
 
+// A track as an album card: the video (not one part) opens its album page, so
+// the card keeps the whole video's title and cover.
+function trackAlbum(tr) {
+  return {
+    id: splitId(tr.id).bvid,
+    name: tr.album?.name || tr.name,
+    imageUrl: tr.album?.imageUrl,
+    artists: tr.artists,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Videos.
 
@@ -1427,10 +1438,10 @@ export async function home() {
     signedIn() ? settle(recommended()) : null,
   ]);
   const sections = [];
-  if (rcmd?.length) sections.push({ title: t("Recommended for you"), tracks: rcmd.slice(0, 12) });
-  if (chart?.tracks.length) sections.push({ title: t("Bilibili Music Chart"), tracks: chart.tracks.slice(0, 12), morePage: "chart" });
-  if (rank?.length) sections.push({ title: t("Trending in Music"), tracks: rank.slice(0, 12), morePage: "rank" });
-  if (fresh?.length) sections.push({ title: t("New in Music"), tracks: fresh.slice(0, 12), morePage: "fresh" });
+  if (rcmd?.length) sections.push({ title: t("Recommended for you"), albums: rcmd.slice(0, 12).map(trackAlbum) });
+  if (chart?.tracks.length) sections.push({ title: t("Bilibili Music Chart"), albums: chart.tracks.slice(0, 12).map(trackAlbum), morePage: "chart" });
+  if (rank?.length) sections.push({ title: t("Trending in Music"), albums: rank.slice(0, 12).map(trackAlbum), morePage: "rank" });
+  if (fresh?.length) sections.push({ title: t("New in Music"), albums: fresh.slice(0, 12).map(trackAlbum), morePage: "fresh" });
   if (!sections.length) throw new Error(t("Bilibili didn't answer: try again later"));
   return { title: t("Home"), sections };
 }
@@ -1445,7 +1456,7 @@ export async function browse({ page }) {
       settle(classics()),
     ]);
     const sections = [];
-    const add = (title, tracks, morePage) => tracks?.length && sections.push({ title, tracks: tracks.slice(0, 10), morePage });
+    const add = (title, tracks, morePage) => tracks?.length && sections.push({ title, albums: tracks.slice(0, 10).map(trackAlbum), morePage });
     add(t("Bilibili Music Chart"), chart?.tracks, "chart");
     add(t("Trending in Music"), rank, "rank");
     add(t("Bilibili Ranking"), site, "site");
@@ -1455,39 +1466,39 @@ export async function browse({ page }) {
     return { title: t("Charts"), sections };
   }
   if (page === "site") {
-    return { title: t("Bilibili Ranking"), subtitle: t("The whole site's top videos lately"), sections: [{ tracks: await siteRank() }] };
+    return { title: t("Bilibili Ranking"), subtitle: t("The whole site's top videos lately"), sections: [{ albums: (await siteRank()).map(trackAlbum) }] };
   }
   if (page === "popular") {
-    return { title: t("Popular Now"), subtitle: t("What everyone's watching right now"), sections: [{ tracks: await popular(2) }] };
+    return { title: t("Popular Now"), subtitle: t("What everyone's watching right now"), sections: [{ albums: (await popular(2)).map(trackAlbum) }] };
   }
   if (page === "classics") {
-    return { title: t("Must-See Classics"), subtitle: t("Bilibili's picks for newcomers"), sections: [{ tracks: await classics() }] };
+    return { title: t("Must-See Classics"), subtitle: t("Bilibili's picks for newcomers"), sections: [{ albums: (await classics()).map(trackAlbum) }] };
   }
   if (page === "chart") {
     const chart = await musicChart();
     return {
       title: t("Bilibili Music Chart"),
       subtitle: chart.period ? t("Week %d").replace("%d", chart.period) : undefined,
-      sections: [{ tracks: chart.tracks }],
+      sections: [{ albums: chart.tracks.map(trackAlbum) }],
     };
   }
   // rank:<rid> was 0.1's address for the old categories' rankings.
   if (page === "rank" || /^rank:\d+$/.test(page)) {
-    return { title: t("Trending in Music"), subtitle: t("What's done well in the music category lately"), sections: [{ tracks: await musicRank() }] };
+    return { title: t("Trending in Music"), subtitle: t("What's done well in the music category lately"), sections: [{ albums: (await musicRank()).map(trackAlbum) }] };
   }
   if (page === "fresh") {
-    return { title: t("New in Music"), subtitle: t("Different each time you look"), sections: [{ tracks: await musicFresh(2) }] };
+    return { title: t("New in Music"), subtitle: t("Different each time you look"), sections: [{ albums: (await musicFresh(2)).map(trackAlbum) }] };
   }
   if (page === "following") {
     needAccount();
     const [videos, people] = await Promise.all([followingVideos(2), settle(followings())]);
-    const sections = [{ title: t("Latest Videos"), tracks: videos.slice(0, 20), morePage: "following:videos", empty: t("Nothing new from who you follow") }];
+    const sections = [{ title: t("Latest Videos"), albums: videos.slice(0, 20).map(trackAlbum), morePage: "following:videos", empty: t("Nothing new from who you follow") }];
     if (people) sections.push({ title: t("Who You Follow"), artists: people, empty: t("You don't follow anyone yet") });
     return { title: t("Following"), sections };
   }
   if (page === "following:videos") {
     needAccount();
-    return { title: t("Latest Videos"), subtitle: t("From who you follow, newest first"), sections: [{ tracks: await followingVideos(5) }] };
+    return { title: t("Latest Videos"), subtitle: t("From who you follow, newest first"), sections: [{ albums: (await followingVideos(5)).map(trackAlbum) }] };
   }
   if (page === "saved") return savedPage();
   if (page === "audiobooks") return shitouHome(1);
@@ -1762,6 +1773,22 @@ export async function liked({ offset }) {
   const tracks = (r.medias || []).map(mediaTrack);
   likedNext.next.set(offset + tracks.length, pn);
   return { tracks, more: !!r.has_more && tracks.length > 0 };
+}
+
+// The default favorites folder as album cards, so the favorites page shows
+// covers like the rest of the library; the playlist still plays every part.
+let savedAlbumsNext = null;
+
+export async function savedAlbums({ offset }) {
+  const folder = await defaultFolder();
+  if (!savedAlbumsNext || offset === 0 || savedAlbumsNext.folder !== folder.id) savedAlbumsNext = { folder: folder.id, next: new Map([[0, 1]]) };
+  let pn = savedAlbumsNext.next.get(offset) ?? Math.floor(offset / 20) + 1;
+  let r;
+  do r = await folderPage(folder.id, pn++);
+  while (!r.medias?.length && r.has_more);
+  const { albums } = mediaAlbums(r.medias || []);
+  savedAlbumsNext.next.set(offset + albums.length, pn);
+  return { albums, more: !!r.has_more && albums.length > 0 };
 }
 
 let favoriteIds = null; // { at, folder, bvids }
