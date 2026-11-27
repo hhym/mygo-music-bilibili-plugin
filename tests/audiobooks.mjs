@@ -89,6 +89,14 @@ const videos = {
       { cid: 12, page: 2, part: "第2集", duration: 90 },
     ],
   },
+  BV1yqRYBBEGN: {
+    bvid: "BV1yqRYBBEGN",
+    aid: 2244,
+    title: "有声书《民调局异闻录》无删减完结，多人小说剧",
+    pic: "//i0.hdslb.com/bfs/archive/curated.jpg",
+    owner: { mid: 9, name: "热播有声书" },
+    pages: [{ cid: 21, page: 1, part: "第1集", duration: 60 }],
+  },
 };
 
 const apiPageTwo = [
@@ -149,9 +157,12 @@ const locale = JSON.parse(await readFile(new URL("../locales/zh-CN.json", import
   assert.deepEqual(occult.albums[0], {
     id: "BV1yqRYBBEGN",
     name: "有声书《民调局异闻录》无删减完结，多人小说剧",
+    imageUrl: "https://i0.hdslb.com/bfs/archive/curated.jpg@480w_480h_1c.jpg",
     artists: [{ name: "热播有声书" }],
     description: "悬疑/灵异",
   });
+  // Curated videos whose metadata can't be fetched keep a blank cover instead of failing.
+  assert.equal(occult.albums[1].imageUrl, undefined);
   const catalogIds = [...occult.albums, ...other.albums].map((a) => a.id);
   for (const skipped of ["BV1upsN6FEGh", "BV1ZF4463E2H", "BV1hqsB6ZEs2"]) {
     assert.ok(!catalogIds.includes(skipped));

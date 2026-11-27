@@ -699,24 +699,51 @@ const AUDIOBOOK_CATALOG = [
   }
 ];
 
-function curatedAlbum(entry) {
+async function mapWithLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  const queue = items.map((item, i) => [item, i]);
+  const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    while (queue.length) {
+      const [item, i] = queue.shift();
+      out[i] = await fn(item, i);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+async function curatedCover(bvid) {
+  try {
+    const v = await view(bvid);
+    return image(v.pic);
+  } catch {
+    return undefined;
+  }
+}
+
+function curatedAlbum(entry, pic) {
   return {
     id: entry.bvid,
     name: entry.title,
+    ...(pic ? { imageUrl: pic } : {}),
     artists: entry.author ? [{ name: entry.author }] : [],
     description: entry.tag || undefined,
   };
 }
 
-function curatedSections() {
+async function curatedSections() {
   const groups = [
     { key: "A", title: t("Supernatural Mystery Folklore") },
     { key: "B", title: t("Other Audiobooks") },
   ];
+  const covers = await mapWithLimit(AUDIOBOOK_CATALOG, 8, (entry) => curatedCover(entry.bvid));
+  const coverByBvid = new Map(AUDIOBOOK_CATALOG.map((entry, i) => [entry.bvid, covers[i]]));
   return groups
     .map((group) => ({
       title: group.title,
-      albums: AUDIOBOOK_CATALOG.filter((entry) => entry.group === group.key).map(curatedAlbum),
+      albums: AUDIOBOOK_CATALOG.filter((entry) => entry.group === group.key).map((entry) =>
+        curatedAlbum(entry, coverByBvid.get(entry.bvid)),
+      ),
     }))
     .filter((section) => section.albums.length > 0);
 }
@@ -868,6 +895,7 @@ function shitouCard(c) {
 }
 
 async function shitouHome(pageNo = 1) {
+  const curatedPromise = pageNo > 1 ? Promise.resolve([]) : curatedSections();
   const html = await shitouText(SHITOU_HOME);
   const meta = shitouLoadMeta(html);
   const cards =
@@ -881,13 +909,14 @@ async function shitouHome(pageNo = 1) {
     links: nextPage ? [{ title: t("Next page"), page: nextPage }] : undefined,
     ...(cards.length ? {} : { empty: t("No audiobooks yet") }),
   };
+  const curated = await curatedPromise;
   return {
     title: t("Audiobooks"),
     subtitle:
       pageNo > 1
         ? t("Shitou page %d").replace("%d", String(pageNo))
         : t("Audio books listed by Shitou; playback comes from Bilibili"),
-    sections: pageNo > 1 ? [shitouSection] : [...curatedSections(), shitouSection],
+    sections: pageNo > 1 ? [shitouSection] : [...curated, shitouSection],
   };
 }
 
