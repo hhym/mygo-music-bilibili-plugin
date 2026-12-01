@@ -1361,6 +1361,47 @@ async function musicFresh(pages = 1) {
   return out;
 }
 
+// Bilibili's knowledge channel (tid 1010) has twelve sub channels since 2025,
+// but the site gives them no pages of their own: /c/knowledge/<route>/ answers
+// "此分区不存在", and the region feeds only take the whole channel (sub tids
+// come back -400, and sub ids are ignored). Their videos can still be found by
+// searching Bilibili for what each sub channel is about, so each of them here
+// is that search, kept for a few minutes.
+const knowledgeChannels = [
+  { route: "exam", name: "应试教育", query: "应试教育" },
+  { route: "lang_skill", name: "非应试语言学习", query: "语言学习" },
+  { route: "campus", name: "大学专业知识", query: "大学专业" },
+  { route: "business", name: "商业财经", query: "商业财经" },
+  { route: "social_observation", name: "社会观察", query: "社会观察" },
+  { route: "politics", name: "时政解读", query: "时政解读" },
+  { route: "humanity_history", name: "人文历史", query: "人文历史" },
+  { route: "design", name: "设计艺术", query: "设计艺术" },
+  { route: "psychology", name: "心理杂谈", query: "心理" },
+  { route: "career", name: "职场发展", query: "职场" },
+  { route: "science", name: "科学科普", query: "科普" },
+  { route: "other", name: "其他知识杂谈", query: "冷知识" },
+];
+
+const knowledgeCache = new Map();
+
+async function knowledgeTracks(query, pages = 1) {
+  const key = `${query}\n${pages}`;
+  const kept = knowledgeCache.get(key);
+  if (kept && Date.now() - kept.at < 5 * 60 * 1000) return kept.tracks;
+  const seen = new Set();
+  const tracks = [];
+  for (let page = 1; page <= pages; page++) {
+    const d = await get("/x/web-interface/wbi/search/type", { search_type: "video", keyword: query, page, page_size: 20 }, { wbi: true });
+    for (const r of d.result || []) {
+      if (!r.bvid || seen.has(r.bvid)) continue;
+      seen.add(r.bvid);
+      tracks.push(track({ bvid: r.bvid, title: clean(r.title), pic: r.pic, mid: r.mid, author: clean(r.author), duration: r.duration }));
+    }
+  }
+  knowledgeCache.set(key, { tracks, at: Date.now() });
+  return tracks;
+}
+
 // Beyond music: the whole site's ranking, what's popular now, and the
 // classics Bilibili tells newcomers to see. (Its weekly picks turn away a
 // visitor, and its original and newcomer rankings stopped in 2025.)
@@ -1499,6 +1540,28 @@ export async function browse({ page }) {
   if (page === "following:videos") {
     needAccount();
     return { title: t("Latest Videos"), subtitle: t("From who you follow, newest first"), sections: [{ albums: (await followingVideos(5)).map(trackAlbum) }] };
+  }
+  if (page === "knowledge") {
+    const sections = (
+      await inTurn(knowledgeChannels, 2, async (c) => {
+        const tracks = (await settle(knowledgeTracks(c.query, 1))) || (await settle(knowledgeTracks(c.query, 1)));
+        return tracks?.length
+          ? { title: c.name, albums: tracks.slice(0, 8).map(trackAlbum), morePage: `knowledge:${c.route}` }
+          : null;
+      })
+    ).filter(Boolean);
+    if (!sections.length) throw new Error(t("Bilibili didn't answer: try again later"));
+    return { title: t("Knowledge"), subtitle: t("Bilibili's twelve knowledge channels, searched by name"), sections };
+  }
+  const knowledge = /^knowledge:([a-z_]+)$/.exec(page);
+  if (knowledge) {
+    const c = knowledgeChannels.find((x) => x.route === knowledge[1]);
+    if (!c) throw fail("unavailable", t("no such page"));
+    return {
+      title: c.name,
+      subtitle: t("Bilibili has no page of its own for this channel yet, so these are what its name finds"),
+      sections: [{ albums: (await knowledgeTracks(c.query, 2)).map(trackAlbum) }],
+    };
   }
   if (page === "saved") return savedPage();
   if (page === "audiobooks") return shitouHome(1);

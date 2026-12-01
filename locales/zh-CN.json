@@ -75,5 +75,8 @@
   "This page has no Bilibili video": "这一页没有可播放的 B 站视频",
   "Couldn't load audiobook directory: try again later": "有声书目录没能载入，请稍后再试",
   "Audiobook from Shitou; Bilibili video %s": "目录来自石头听书；B 站视频 %s",
-  "Folder names, comma-separated, to show first in Saved Collections, in that order. Folders not listed follow in Bilibili's order. Example: 音乐合集, 默认收藏夹": "填收藏夹名称，用逗号隔开，这些收藏夹会按填写顺序排在「收藏合集」最前面；没填的收藏夹按 B 站原顺序排在后面，「订阅的合集」始终在最后。也可以填收藏夹 ID。留空即 B 站原顺序。例：音乐合集, 默认收藏夹"
+  "Folder names, comma-separated, to show first in Saved Collections, in that order. Folders not listed follow in Bilibili's order. Example: 音乐合集, 默认收藏夹": "填收藏夹名称，用逗号隔开，这些收藏夹会按填写顺序排在「收藏合集」最前面；没填的收藏夹按 B 站原顺序排在后面，「订阅的合集」始终在最后。也可以填收藏夹 ID。留空即 B 站原顺序。例：音乐合集, 默认收藏夹",
+  "Knowledge": "知识",
+  "Bilibili's twelve knowledge channels, searched by name": "B 站知识区的十二个二级分区，按分区名搜索",
+  "Bilibili has no page of its own for this channel yet, so these are what its name finds": "B 站还没给这个分区单独的页面，这里列出按分区名搜到的视频"
 }

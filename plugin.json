@@ -1,7 +1,7 @@
 {
   "id": "bilibili",
   "name": "Bilibili",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "minAppVersion": "0.1.21",
   "main": "index.js",
   "playback": "stream",
@@ -41,6 +41,11 @@
       "title": "Audiobooks",
       "page": "audiobooks",
       "icon": "playlist"
+    },
+    {
+      "title": "Knowledge",
+      "page": "knowledge",
+      "icon": "album"
     },
     {
       "title": "Charts",
